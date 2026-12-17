@@ -3,8 +3,9 @@
 
 set -e
 
-echo "Installing virtual GUI environment..."
+echo "Installing global virtual GUI environment..."
 
+# Install GUI dependencies
 sudo apt-get update
 
 sudo apt-get install -y \
@@ -15,8 +16,10 @@ sudo apt-get install -y \
     novnc \
     websockify
 
+# Create personal executable directory
 mkdir -p "$HOME/.local/bin"
 
+# Create reusable GUI startup command
 cat > "$HOME/.local/bin/start-gui" <<'EOF'
 #!/bin/bash
 
@@ -24,34 +27,43 @@ set -e
 
 export DISPLAY=:1
 
-if ! pgrep -f "Xvfb :1 " >/dev/null; then
-    Xvfb :1 -screen 0 1280x800x24 &
+# Start virtual display if not already running
+if ! pgrep -f '^Xvfb :1 ' >/dev/null; then
+    Xvfb :1 -screen 0 1280x800x24 \
+        >/tmp/xvfb.log 2>&1 &
     sleep 2
 fi
 
+# Start window manager
 if ! pgrep -x fluxbox >/dev/null; then
     fluxbox >/tmp/fluxbox.log 2>&1 &
 fi
 
-if ! pgrep -f "x11vnc.*5900" >/dev/null; then
+# Start VNC server
+if ! pgrep -f 'x11vnc.*5900' >/dev/null; then
     x11vnc -display :1 -localhost -nopw \
         -forever -shared -rfbport 5900 \
         >/tmp/x11vnc.log 2>&1 &
 fi
 
-if ! pgrep -f "websockify.*6080" >/dev/null; then
+# Start browser-based VNC connection
+if ! pgrep -f 'websockify.*6080' >/dev/null; then
     websockify --web=/usr/share/novnc \
         6080 localhost:5900 \
         >/tmp/websockify.log 2>&1 &
 fi
 
-echo "Virtual GUI is running."
-echo "Open forwarded port 6080 in your browser."
+echo "Virtual GUI is running!"
+echo "Open forwarded port 6080."
 EOF
 
 chmod +x "$HOME/.local/bin/start-gui"
 
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
-echo 'export DISPLAY=:1' >> "$HOME/.bashrc"
+# Configure PATH without duplicates
+touch "$HOME/.bashrc"
 
-echo "Installation completed!"
+if ! grep -qF '.local/bin' "$HOME/.bashrc"; then
+    echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
+fi
+
+echo "Installation completed successfully!"
